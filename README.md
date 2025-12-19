@@ -1,377 +1,441 @@
-# Sistem Pengelolaan Gudang API
+# JWT Spring Backend
 
-REST API untuk simulasi pengelolaan gudang dengan fitur autentikasi JWT.
+Backend REST API untuk sistem manajemen gudang dengan autentikasi JWT menggunakan Spring Boot.
 
-## Menjalankan Aplikasi
+## Proses Pembuatan
+
+### 1. Inisialisasi Project
 
 ```bash
+# Buat project Spring Boot menggunakan Spring Initializr
+# https://start.spring.io/ dengan konfigurasi:
+# - Project: Maven
+# - Language: Java
+# - Spring Boot: 4.0.1
+# - Packaging: Jar
+# - Java: 21
+
+# Dependencies yang diperlukan:
+# - Spring Web
+# - Spring Security
+# - Spring Data JPA
+# - PostgreSQL Driver
+# - Validation
+# - Lombok
+```
+
+### 2. Tambah Dependency JWT (pom.xml)
+
+```xml
+<!-- JWT -->
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-api</artifactId>
+    <version>0.11.5</version>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-impl</artifactId>
+    <version>0.11.5</version>
+    <scope>runtime</scope>
+</dependency>
+<dependency>
+    <groupId>io.jsonwebtoken</groupId>
+    <artifactId>jjwt-jackson</artifactId>
+    <version>0.11.5</version>
+    <scope>runtime</scope>
+</dependency>
+```
+
+### 3. Struktur Folder
+
+```
+jwt_spring/
+├── src/
+│   ├── main/
+│   │   ├── java/com/example/demo/
+│   │   │   ├── config/
+│   │   │   │   ├── SecurityConfig.java      # Konfigurasi Spring Security & CORS
+│   │   │   │   └── DataSeeder.java          # Seed data awal (admin, user, items)
+│   │   │   ├── controller/
+│   │   │   │   ├── AuthController.java      # Endpoint login & register
+│   │   │   │   ├── ItemController.java      # CRUD barang
+│   │   │   │   ├── StockTransactionController.java  # Transaksi stok
+│   │   │   │   └── TestController.java      # Endpoint test
+│   │   │   ├── dto/
+│   │   │   │   ├── AuthRequest.java         # Request login
+│   │   │   │   ├── AuthResponse.java        # Response dengan token
+│   │   │   │   ├── RegisterRequest.java     # Request register
+│   │   │   │   ├── ItemRequest.java         # Request CRUD item
+│   │   │   │   ├── ItemResponse.java        # Response item
+│   │   │   │   ├── StockTransactionRequest.java   # Request transaksi
+│   │   │   │   └── StockTransactionResponse.java  # Response transaksi
+│   │   │   ├── entity/
+│   │   │   │   ├── User.java                # Entity user
+│   │   │   │   ├── Item.java                # Entity barang
+│   │   │   │   ├── StockTransaction.java    # Entity transaksi
+│   │   │   │   ├── Role.java                # Enum role (USER, ADMIN)
+│   │   │   │   └── TransactionType.java     # Enum tipe (MASUK, KELUAR)
+│   │   │   ├── filter/
+│   │   │   │   └── JwtAuthenticationFilter.java  # Filter JWT
+│   │   │   ├── repository/
+│   │   │   │   ├── UserRepository.java
+│   │   │   │   ├── ItemRepository.java
+│   │   │   │   └── StockTransactionRepository.java
+│   │   │   ├── service/
+│   │   │   │   ├── AuthService.java         # Logic autentikasi
+│   │   │   │   ├── ItemService.java         # Logic CRUD item
+│   │   │   │   ├── StockTransactionService.java  # Logic transaksi
+│   │   │   │   └── CustomUserDetailsService.java
+│   │   │   ├── util/
+│   │   │   │   └── JwtUtil.java             # Generate & validate token
+│   │   │   └── DemoApplication.java         # Main class
+│   │   └── resources/
+│   │       ├── application.properties       # Konfigurasi utama
+│   │       └── application-local.properties # Konfigurasi lokal
+│   └── test/
+├── pom.xml
+└── README.md
+```
+
+### 4. Menjalankan Aplikasi
+
+```bash
+# Development mode
+./mvnw spring-boot:run
+
+# Atau dengan profile local
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+
+# Build JAR
+./mvnw clean package
+
+# Jalankan JAR
+java -jar target/demo-0.0.1-SNAPSHOT.jar
 ```
 
 Aplikasi berjalan di `http://localhost:8080`
 
----
+## Konfigurasi
 
-## Akun Default
+### application.properties
 
-| Role | Username | Password | Email |
-|------|----------|----------|-------|
-| ADMIN | `admin` | `admin123` | admin@gudang.com |
-| USER | `user` | `user123` | user@gudang.com |
+```properties
+# Server
+server.port=${SERVER_PORT:8080}
 
----
+# Database PostgreSQL
+spring.datasource.url=jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:jwt_demo}
+spring.datasource.username=${DB_USERNAME:postgres}
+spring.datasource.password=${DB_PASSWORD:password}
+
+# JPA/Hibernate
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+
+# JWT
+jwt.secret=${JWT_SECRET:defaultSecretKey12345678901234567890123456789012}
+jwt.expiration=${JWT_EXPIRATION:86400000}  # 24 jam dalam ms
+```
+
+### application-local.properties
+
+```properties
+# Override untuk development lokal
+spring.datasource.username=java
+spring.datasource.password=123123
+spring.datasource.url=jdbc:postgresql://localhost:5432/jwt_demo
+```
+
+### Environment Variables
+
+| Variable | Default | Deskripsi |
+|----------|---------|-----------|
+| SERVER_PORT | 8080 | Port server |
+| DB_HOST | localhost | Host database |
+| DB_PORT | 5432 | Port database |
+| DB_NAME | jwt_demo | Nama database |
+| DB_USERNAME | postgres | Username database |
+| DB_PASSWORD | password | Password database |
+| JWT_SECRET | defaultSecretKey... | Secret key JWT |
+| JWT_EXPIRATION | 86400000 | Masa berlaku token (ms) |
+
+## Fitur Aplikasi
+
+### 1. Autentikasi JWT
+- Login dengan username & password
+- Registrasi user baru (role: USER)
+- Token JWT dengan expiry 24 jam
+- Stateless authentication
+
+### 2. Manajemen Barang
+- Lihat daftar barang (USER, ADMIN)
+- Tambah barang baru (ADMIN)
+- Edit barang (ADMIN)
+- Hapus barang (ADMIN)
+
+### 3. Transaksi Stok
+- Barang masuk - menambah stok
+- Barang keluar - mengurangi stok (dengan validasi)
+- Riwayat transaksi per user
+- Filter transaksi (ADMIN)
+
+### 4. Role-Based Access Control
+- USER: akses terbatas
+- ADMIN: akses penuh
 
 ## API Endpoints
 
-### 1. Authentication
-
-#### Login
+### Base URL
 ```
-POST /api/auth/login
+http://localhost:8080/api
 ```
 
-**Request Body:**
+### Authentication
+
+| Method | Endpoint | Deskripsi | Auth |
+|--------|----------|-----------|------|
+| POST | `/auth/login` | Login user | No |
+| POST | `/auth/register` | Registrasi user baru | No |
+
+#### Login Request
 ```json
+POST /api/auth/login
 {
-  "username": "user",
-  "password": "user123"
+  "username": "admin",
+  "password": "admin123"
 }
 ```
 
-**Response:**
+#### Login Response
 ```json
 {
   "token": "eyJhbGciOiJIUzI1NiJ9...",
   "type": "Bearer",
-  "username": "user",
-  "email": "user@gudang.com",
-  "role": "USER"
+  "username": "admin",
+  "email": "admin@gudang.com",
+  "role": "ADMIN"
 }
 ```
 
-**Contoh:**
-```bash
-curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"username":"user","password":"user123"}'
-```
-
----
-
-#### Register
-```
-POST /api/auth/register
-```
-
-**Request Body:**
+#### Register Request
 ```json
+POST /api/auth/register
 {
   "username": "newuser",
-  "email": "newuser@email.com",
+  "email": "newuser@example.com",
   "password": "password123"
 }
 ```
 
-**Contoh:**
-```bash
-curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" -d '{"username":"newuser","email":"newuser@email.com","password":"password123"}'
-```
+### Items (Barang)
 
----
+| Method | Endpoint | Deskripsi | Auth | Role |
+|--------|----------|-----------|------|------|
+| GET | `/items` | Lihat semua barang | Yes | USER, ADMIN |
+| GET | `/items/{id}` | Lihat detail barang | Yes | USER, ADMIN |
+| POST | `/items` | Tambah barang baru | Yes | ADMIN |
+| PUT | `/items/{id}` | Update barang | Yes | ADMIN |
+| DELETE | `/items/{id}` | Hapus barang | Yes | ADMIN |
 
-### 2. Items (Barang)
-
-> Semua endpoint items memerlukan token JWT di header `Authorization: Bearer <token>`
-
-#### List Semua Barang
-```
-GET /api/items
-```
-**Akses:** USER, ADMIN
-
-**Contoh:**
-```bash
-curl http://localhost:8080/api/items -H "Authorization: Bearer TOKEN_ANDA"
-```
-
-**Response:**
-```json
-[
-  {
-    "id": 1,
-    "kodeBarang": "BRG001",
-    "namaBarang": "Laptop Asus",
-    "stok": 10,
-    "satuan": "unit",
-    "createdAt": "2025-12-19T18:00:00",
-    "updatedAt": "2025-12-19T18:00:00"
-  }
-]
-```
-
----
-
-#### Detail Barang
-```
-GET /api/items/{id}
-```
-**Akses:** USER, ADMIN
-
-**Contoh:**
-```bash
-curl http://localhost:8080/api/items/1 -H "Authorization: Bearer TOKEN_ANDA"
-```
-
----
-
-#### Tambah Barang Baru
-```
-POST /api/items
-```
-**Akses:** ADMIN only
-
-**Request Body:**
+#### Item Request Body
 ```json
 {
-  "kodeBarang": "BRG006",
-  "namaBarang": "Printer HP",
-  "stok": 5,
-  "satuan": "unit"
-}
-```
-
-**Contoh:**
-```bash
-curl -X POST http://localhost:8080/api/items -H "Authorization: Bearer TOKEN_ADMIN" -H "Content-Type: application/json" -d '{"kodeBarang":"BRG006","namaBarang":"Printer HP","stok":5,"satuan":"unit"}'
-```
-
----
-
-#### Update Barang
-```
-PUT /api/items/{id}
-```
-**Akses:** ADMIN only
-
-**Request Body:**
-```json
-{
-  "kodeBarang": "BRG006",
-  "namaBarang": "Printer HP LaserJet",
+  "kodeBarang": "BRG001",
+  "namaBarang": "Laptop Asus",
   "stok": 10,
   "satuan": "unit"
 }
 ```
 
-**Contoh:**
-```bash
-curl -X PUT http://localhost:8080/api/items/6 -H "Authorization: Bearer TOKEN_ADMIN" -H "Content-Type: application/json" -d '{"kodeBarang":"BRG006","namaBarang":"Printer HP LaserJet","stok":10,"satuan":"unit"}'
-```
-
----
-
-#### Hapus Barang
-```
-DELETE /api/items/{id}
-```
-**Akses:** ADMIN only
-
-**Contoh:**
-```bash
-curl -X DELETE http://localhost:8080/api/items/6 -H "Authorization: Bearer TOKEN_ADMIN"
-```
-
----
-
-### 3. Transactions (Transaksi Stok)
-
-> Semua endpoint transactions memerlukan token JWT di header `Authorization: Bearer <token>`
-
-#### Barang Masuk
-```
-POST /api/transactions/masuk
-```
-**Akses:** USER, ADMIN
-
-**Request Body:**
+#### Item Response
 ```json
 {
-  "itemId": 1,
-  "jumlah": 10,
-  "keterangan": "Barang masuk dari supplier"
+  "id": 1,
+  "kodeBarang": "BRG001",
+  "namaBarang": "Laptop Asus",
+  "stok": 10,
+  "satuan": "unit",
+  "createdAt": "2025-12-20T05:00:00",
+  "updatedAt": "2025-12-20T05:00:00"
 }
 ```
 
-**Response:**
+### Transactions (Transaksi)
+
+| Method | Endpoint | Deskripsi | Auth | Role |
+|--------|----------|-----------|------|------|
+| POST | `/transactions/masuk` | Barang masuk | Yes | USER, ADMIN |
+| POST | `/transactions/keluar` | Barang keluar | Yes | USER, ADMIN |
+| GET | `/transactions` | Semua transaksi | Yes | ADMIN |
+| GET | `/transactions/my` | Transaksi saya | Yes | USER, ADMIN |
+| GET | `/transactions/masuk` | Transaksi masuk | Yes | ADMIN |
+| GET | `/transactions/keluar` | Transaksi keluar | Yes | ADMIN |
+
+#### Transaction Request Body
+```json
+{
+  "itemId": 1,
+  "jumlah": 5,
+  "keterangan": "Pembelian dari supplier"
+}
+```
+
+#### Transaction Response
 ```json
 {
   "id": 1,
   "itemId": 1,
   "kodeBarang": "BRG001",
   "namaBarang": "Laptop Asus",
-  "username": "user",
+  "username": "admin",
   "tipeTransaksi": "MASUK",
-  "jumlah": 10,
-  "keterangan": "Barang masuk dari supplier",
-  "createdAt": "2025-12-19T18:30:00"
-}
-```
-
-**Contoh:**
-```bash
-curl -X POST http://localhost:8080/api/transactions/masuk -H "Authorization: Bearer TOKEN_ANDA" -H "Content-Type: application/json" -d '{"itemId":1,"jumlah":10,"keterangan":"Barang masuk dari supplier"}'
-```
-
----
-
-#### Barang Keluar
-```
-POST /api/transactions/keluar
-```
-**Akses:** USER, ADMIN
-
-**Request Body:**
-```json
-{
-  "itemId": 1,
   "jumlah": 5,
-  "keterangan": "Barang keluar untuk penjualan"
+  "keterangan": "Pembelian dari supplier",
+  "createdAt": "2025-12-20T05:30:00"
 }
 ```
 
-**Contoh:**
+### Test Endpoints
+
+| Method | Endpoint | Deskripsi | Auth | Role |
+|--------|----------|-----------|------|------|
+| GET | `/public/hello` | Endpoint publik | No | - |
+| GET | `/protected/hello` | Endpoint protected | Yes | USER, ADMIN |
+| GET | `/admin/hello` | Endpoint admin | Yes | ADMIN |
+
+## Contoh Penggunaan dengan cURL
+
+### Login
 ```bash
-curl -X POST http://localhost:8080/api/transactions/keluar -H "Authorization: Bearer TOKEN_ANDA" -H "Content-Type: application/json" -d '{"itemId":1,"jumlah":5,"keterangan":"Barang keluar untuk penjualan"}'
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"admin123"}'
 ```
 
-> **Catatan:** Jika stok tidak mencukupi, akan mengembalikan error.
-
----
-
-#### Lihat Transaksi Saya
-```
-GET /api/transactions/my
-```
-**Akses:** USER, ADMIN
-
-**Contoh:**
+### Get Items (dengan token)
 ```bash
-curl http://localhost:8080/api/transactions/my -H "Authorization: Bearer TOKEN_ANDA"
+curl http://localhost:8080/api/items \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
 ```
 
----
-
-#### Lihat Semua Transaksi
-```
-GET /api/transactions
-```
-**Akses:** ADMIN only
-
-**Contoh:**
+### Create Item (Admin only)
 ```bash
-curl http://localhost:8080/api/transactions -H "Authorization: Bearer TOKEN_ADMIN"
+curl -X POST http://localhost:8080/api/items \
+  -H "Authorization: Bearer TOKEN_ADMIN" \
+  -H "Content-Type: application/json" \
+  -d '{"kodeBarang":"BRG006","namaBarang":"Printer HP","stok":5,"satuan":"unit"}'
 ```
 
----
-
-#### Lihat Transaksi Barang Masuk
-```
-GET /api/transactions/masuk
-```
-**Akses:** ADMIN only
-
-**Contoh:**
+### Transaksi Barang Masuk
 ```bash
-curl http://localhost:8080/api/transactions/masuk -H "Authorization: Bearer TOKEN_ADMIN"
+curl -X POST http://localhost:8080/api/transactions/masuk \
+  -H "Authorization: Bearer TOKEN_ANDA" \
+  -H "Content-Type: application/json" \
+  -d '{"itemId":1,"jumlah":10,"keterangan":"Restok dari supplier"}'
 ```
 
----
+## Demo Credentials
 
-#### Lihat Transaksi Barang Keluar
-```
-GET /api/transactions/keluar
-```
-**Akses:** ADMIN only
+| Role | Username | Password | Email |
+|------|----------|----------|-------|
+| ADMIN | admin | admin123 | admin@gudang.com |
+| USER | user | user123 | user@gudang.com |
 
-**Contoh:**
-```bash
-curl http://localhost:8080/api/transactions/keluar -H "Authorization: Bearer TOKEN_ADMIN"
-```
+## Role-Based Access Control
 
----
+### USER
+- Lihat daftar barang
+- Lihat detail barang
+- Transaksi barang masuk
+- Transaksi barang keluar
+- Lihat transaksi sendiri
 
-## Ringkasan Akses Endpoint
+### ADMIN
+- Semua akses USER
+- Tambah/Edit/Hapus barang
+- Lihat semua transaksi
+- Filter transaksi berdasarkan tipe
 
-| Endpoint | Method | USER | ADMIN |
-|----------|--------|:----:|:-----:|
-| `/api/auth/login` | POST | - | - |
-| `/api/auth/register` | POST | - | - |
-| `/api/items` | GET | Yes | Yes |
-| `/api/items/{id}` | GET | Yes | Yes |
-| `/api/items` | POST | No | Yes |
-| `/api/items/{id}` | PUT | No | Yes |
-| `/api/items/{id}` | DELETE | No | Yes |
-| `/api/transactions/masuk` | POST | Yes | Yes |
-| `/api/transactions/keluar` | POST | Yes | Yes |
-| `/api/transactions/my` | GET | Yes | Yes |
-| `/api/transactions` | GET | No | Yes |
-| `/api/transactions/masuk` | GET | No | Yes |
-| `/api/transactions/keluar` | GET | No | Yes |
+## Tech Stack
 
----
+- **Java** 21 - Programming language
+- **Spring Boot** 4.0.1 - Framework
+- **Spring Security** - Authentication & Authorization
+- **Spring Data JPA** - Database ORM
+- **PostgreSQL** - Database
+- **JWT (jjwt)** 0.11.5 - Token authentication
+- **Lombok** - Reduce boilerplate code
+- **Maven** - Build tool
 
-## Error Response
+## Error Responses
 
-**401 Unauthorized:**
+### 401 Unauthorized
 ```json
 {
-  "timestamp": "2025-12-19T18:00:00",
+  "timestamp": "2025-12-20T05:00:00",
   "status": 401,
   "error": "Unauthorized",
   "message": "Full authentication is required"
 }
 ```
 
-**403 Forbidden:**
+### 403 Forbidden
 ```json
 {
-  "timestamp": "2025-12-19T18:00:00",
+  "timestamp": "2025-12-20T05:00:00",
   "status": 403,
   "error": "Forbidden",
   "message": "Anda tidak memiliki akses untuk melakukan operasi ini"
 }
 ```
 
-**400 Bad Request:**
+### 400 Bad Request
 ```json
 {
-  "timestamp": "2025-12-19T18:00:00",
+  "timestamp": "2025-12-20T05:00:00",
   "status": 400,
   "error": "Bad Request",
   "message": "Stok tidak cukup. Stok tersedia: 5"
 }
 ```
 
----
+## Troubleshooting
 
-## Contoh Alur Penggunaan
-
-### 1. Login sebagai User
+### Database Connection Failed
+Pastikan PostgreSQL berjalan dan database `jwt_demo` sudah dibuat:
 ```bash
-curl -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"username":"user","password":"user123"}'
+sudo -u postgres createdb jwt_demo
 ```
 
-### 2. Simpan token dari response
+### CORS Error
+CORS sudah dikonfigurasi untuk mengizinkan request dari `http://localhost:3000` (frontend React).
 
-### 3. Lihat daftar barang
+### Token Invalid/Expired
+Token JWT berlaku 24 jam. Jika expired, silakan login ulang untuk mendapatkan token baru.
+
+### Port Already in Use
+Ubah port di `application.properties` atau gunakan environment variable:
 ```bash
-curl http://localhost:8080/api/items -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
+SERVER_PORT=8081 ./mvnw spring-boot:run
 ```
 
-### 4. Lakukan transaksi barang masuk
+## Scripts
+
 ```bash
-curl -X POST http://localhost:8080/api/transactions/masuk -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..." -H "Content-Type: application/json" -d '{"itemId":1,"jumlah":20,"keterangan":"Restok dari supplier"}'
+# Start development server
+./mvnw spring-boot:run
+
+# Build JAR
+./mvnw clean package
+
+# Run tests
+./mvnw test
+
+# Skip tests saat build
+./mvnw clean package -DskipTests
 ```
 
-### 5. Lihat transaksi saya
-```bash
-curl http://localhost:8080/api/transactions/my -H "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9..."
-```
+## License
+
+MIT
